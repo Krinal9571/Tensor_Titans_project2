@@ -1,0 +1,210 @@
+{
+  "base | starter prompt | 64 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt_64_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 64
+  },
+  "base | starter prompt": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "base | plain prompt": {
+    "acc": {
+      "all": 0.03,
+      "easy": 0.0,
+      "medium": 0.08,
+      "hard": 0.01,
+      "invalid_rate": 0.7966666666666666
+    },
+    "file": "preds/base_plain_prompt.csv",
+    "prompt": "plain",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "base | steps prompt": {
+    "acc": {
+      "all": 0.38,
+      "easy": 0.75,
+      "medium": 0.36,
+      "hard": 0.03,
+      "invalid_rate": 0.10333333333333333
+    },
+    "file": "preds/base_steps_prompt.csv",
+    "prompt": "steps",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "base | steps_split prompt": {
+    "acc": {
+      "all": 0.19333333333333333,
+      "easy": 0.28,
+      "medium": 0.28,
+      "hard": 0.02,
+      "invalid_rate": 0.10666666666666667
+    },
+    "file": "preds/base_steps_split_prompt.csv",
+    "prompt": "steps_split",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 final": {
+    "acc": {
+      "all": 0.54,
+      "easy": 0.98,
+      "medium": 0.59,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_final.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/adapter",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 step 100": {
+    "acc": {
+      "all": 0.5133333333333333,
+      "easy": 0.99,
+      "medium": 0.51,
+      "hard": 0.04,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_step_100.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/checkpoint-100",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 step 200": {
+    "acc": {
+      "all": 0.51,
+      "easy": 0.98,
+      "medium": 0.5,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_step_200.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/checkpoint-200",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 step 300": {
+    "acc": {
+      "all": 0.53,
+      "easy": 0.97,
+      "medium": 0.57,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_step_300.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/checkpoint-300",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 step 400": {
+    "acc": {
+      "all": 0.5333333333333333,
+      "easy": 0.98,
+      "medium": 0.57,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_step_400.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/checkpoint-400",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 1 step 500": {
+    "acc": {
+      "all": 0.54,
+      "easy": 0.98,
+      "medium": 0.59,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_1_step_500.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p1/checkpoint-500",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 2 step 100": {
+    "acc": {
+      "all": 0.5466666666666666,
+      "easy": 0.99,
+      "medium": 0.6,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_2_step_100.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p2/checkpoint-100",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 2 step 200": {
+    "acc": {
+      "all": 0.5266666666666666,
+      "easy": 0.99,
+      "medium": 0.55,
+      "hard": 0.04,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_2_step_200.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p2/checkpoint-200",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 2 step 300": {
+    "acc": {
+      "all": 0.5466666666666666,
+      "easy": 0.99,
+      "medium": 0.6,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_2_step_300.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p2/checkpoint-300",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 2 step 400": {
+    "acc": {
+      "all": 0.5433333333333333,
+      "easy": 0.99,
+      "medium": 0.59,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_2_step_400.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p2/checkpoint-400",
+    "max_new_tokens": 128
+  },
+  "GRPO phase 2 final": {
+    "acc": {
+      "all": 0.5433333333333333,
+      "easy": 0.99,
+      "medium": 0.59,
+      "hard": 0.05,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_phase_2_final.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_p2/adapter",
+    "max_new_tokens": 128
+  }
+}
