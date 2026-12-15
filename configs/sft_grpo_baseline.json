@@ -1,0 +1,32 @@
+{
+  "name": "grpo",
+  "prompt": "stepwise_v2",
+  "reward": "shaped",
+  "rank": 7,
+  "alpha": 14,
+  "targets": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj"
+  ],
+  "lr": 3e-05,
+  "scheduler": "cosine",
+  "warmup_ratio": 0.05,
+  "steps": 400,
+  "num_generations": 8,
+  "per_device_batch": 4,
+  "grad_accum": 4,
+  "temperature": 1.0,
+  "beta": 0.0,
+  "max_prompt_length": 320,
+  "max_completion_length": 128,
+  "curriculum": "hard_weighted",
+  "grad_ckpt": false,
+  "init_adapter": "runs/sft/adapter",
+  "train_ids": "grpo_train_ids.json",
+  "save_steps": 100,
+  "seed": 42,
+  "data": "train.csv",
+  "out_dir": "runs"
+}
