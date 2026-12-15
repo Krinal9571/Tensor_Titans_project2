@@ -1,0 +1,119 @@
+{
+  "base | starter prompt | 64 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt_64_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 64
+  },
+  "base | stepwise_v2 prompt": {
+    "acc": {
+      "all": 0.37333333333333335,
+      "easy": 0.77,
+      "medium": 0.33,
+      "hard": 0.02,
+      "invalid_rate": 0.3433333333333333
+    },
+    "file": "preds/base_stepwise_v2_prompt.csv",
+    "prompt": "stepwise_v2",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "SFT round 1": {
+    "acc": {
+      "all": 0.9766666666666667,
+      "easy": 0.98,
+      "medium": 0.98,
+      "hard": 0.97,
+      "invalid_rate": 0.0033333333333333335
+    },
+    "file": "preds/SFT_round_1.csv",
+    "prompt": "starter",
+    "adapter": "runs/sft_r1/adapter",
+    "max_new_tokens": 128
+  },
+  "SFT round 2": {
+    "acc": {
+      "all": 0.9766666666666667,
+      "easy": 0.99,
+      "medium": 0.98,
+      "hard": 0.96,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_round_2.csv",
+    "prompt": "starter",
+    "adapter": "runs/sft_r2/adapter",
+    "max_new_tokens": 128
+  },
+  "SFT round 3": {
+    "acc": {
+      "all": 0.9766666666666667,
+      "easy": 1.0,
+      "medium": 0.98,
+      "hard": 0.95,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_round_3.csv",
+    "prompt": "starter",
+    "adapter": "runs/sft/adapter",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO | grpo step 500": {
+    "acc": {
+      "all": 0.98,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.95,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_GRPO_grpo_step_500.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo/checkpoint-500",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO | grpo_s2 step 500": {
+    "acc": {
+      "all": 0.9733333333333334,
+      "easy": 0.99,
+      "medium": 0.99,
+      "hard": 0.94,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_GRPO_grpo_s2_step_500.csv",
+    "prompt": "starter",
+    "adapter": "runs/grpo_s2/checkpoint-500",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO | weight average of late checkpoints": {
+    "acc": {
+      "all": 0.98,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.95,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_GRPO_weight_average_of_late_checkpoints.csv",
+    "prompt": "starter",
+    "adapter": "runs/soup_late",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO | weight average of the final checkpoints": {
+    "acc": {
+      "all": 0.98,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.95,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_GRPO_weight_average_of_the_final_checkpoints.csv",
+    "prompt": "starter",
+    "adapter": "runs/soup_final",
+    "max_new_tokens": 128
+  }
+}
