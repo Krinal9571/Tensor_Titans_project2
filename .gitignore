@@ -1,0 +1,26 @@
+# Competition/private data and credentials
+*.csv
+*.jsonl
+.env
+.kaggle/
+kaggle.json
+
+# Model weights, checkpoints, and generated artifacts
+*.safetensors
+*.bin
+*.pt
+*.pth
+adapter/
+checkpoints/
+runs/
+outputs/
+predictions/
+submission.csv
+
+# Python/tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
