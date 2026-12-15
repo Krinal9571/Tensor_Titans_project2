@@ -1,0 +1,304 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+
+\newif\ifshowchecks
+\showcheckstrue
+\newcommand{\todo}[1]{\ifshowchecks\textcolor{red}{\textbf{[TODO: #1]}}\else\fi}
+\newcommand{\verify}[2]{\ifshowchecks\textcolor{red}{\textbf{[CHECK -- #1: #2]}}\fi}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\vspace{-1.2cm}\textbf{Teaching a 0.5B Model to Multiply:\\ LoRA, Self-Generated Step-by-Step Traces and GRPO for Integer Arithmetic}\vspace{-0.2cm}}
+\author{Krinal Kathiriya \quad Gurjeet Kaur \quad Saakshi Narayan\\
+\small NYU Tandon, Deep Learning (Fall 2026), Project 2 \quad Team: \todo{confirm Kaggle team name}\\
+\small Code and final adapter: \url{https://github.com/Krinal9571/Tensor_Titans_project2}}
+\date{}
+
+\begin{document}
+\noindent\textcolor{red}{\textbf{DRAFT: verify results and course compliance before submission.}}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}
+\noindent We improve Qwen2.5-0.5B-Instruct on integer arithmetic (addition, subtraction, multiplication and order of operations) using LoRA adapters with fewer than one million trainable parameters, a short supervised warm start built only from the model's own verified samples, and Group Relative Policy Optimization (GRPO) with verifiable rewards. The frozen base model scores 46.3\% on validation. Our final submission reaches 98.7\% on validation (97\% on the hardest questions) and scores 0.9889 on the public and 0.9857 on the private Kaggle leaderboard. Most of the gain comes from one data-side change: teaching the model to split two-digit products into small, individually reliable steps, which also fits inside the 128-token limit. GRPO adds a smaller, consistent improvement (up to 1.7 points on top of a strong SFT policy, 3.7 on a weaker one). We report controlled comparisons of LoRA placement, reward design and the SFT/GRPO split, together with an error analysis and a list of what our code does and does not do under the competition rules. \verify{All}{the numbers in this abstract must match Table 1 and the adapter we finally submit.}
+\end{abstract}
+
+\section{Introduction and Task}
+The task is to adapt a frozen Qwen2.5-0.5B-Instruct~\cite{qwen25} with LoRA~\cite{lora,peft} (at most $10^6$ trainable parameters) in the setting of reinforcement learning with verifiable rewards (RLVR)~\cite{tulu,r1} so that it answers integer arithmetic questions exactly. The Kaggle competition~\cite{kaggle} provides 1{,}800 training, 300 validation and 600 test questions, split evenly over three difficulty levels and six question forms: \emph{easy} $a{+}b$ and $a{-}b$; \emph{medium} $a{\times}b$ (two-digit $\times$ one-digit) and $a{+}b{\times}c$; \emph{hard} $(a{-}b){\times}c$ and $a{\times}b{-}c$ (two-digit $\times$ two-digit, then subtract). Predictions use one greedy completion of at most 128 new tokens, a fixed prompt and the provided fixed parser~\cite{starter}, which accepts exactly one final line \code{FINAL: <integer>}. No calculator or arithmetic code may be used to produce test predictions; training may use only the provided training questions and answers. GRPO is mandatory; an SFT warm start is optional and must be reported separately.
+
+\textbf{Main findings.} (i) The base model fails mostly on multiplication (3\% on hard questions). (ii) A plain GRPO run with the starter-style setup barely helps (50.7\%) because the model rarely produces a correct answer to learn from. (iii) The decisive ingredient is the \emph{format of the reasoning}: once the model writes every two-digit product as tens-and-ones partial products, one step per line, hard-question accuracy rises from 83--86\% to 97\%. (iv) GRPO on top of a good SFT policy gives a small, never negative gain, limited by reward saturation. (v) Differences between our top configurations are at the level of one validation question, so we avoid over-interpreting them.
+
+\section{Method}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3.5mm, every node/.style={font=\scriptsize}, box/.style={draw, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=8mm}, arr/.style={-{Stealth[length=1.6mm]}, thick}]
+\node[box] (a) {Frozen base\\+ few-shot prompt};
+\node[box, right=of a] (b) {Sample $K$ traces\\per train question\\(first line prefilled)};
+\node[box, right=of b] (c) {Keep traces whose\\\code{FINAL} equals the\\train label};
+\node[box, right=of c] (d) {SFT of LoRA\\(starter prompt)};
+\node[box, right=of d] (e) {Resample with SFT\\policy, retrain\\(2 rounds)};
+\node[box, right=of e] (f) {GRPO,\\2--4 seeds,\\select / average};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\caption{Training pipeline. Every adapter is trained and evaluated with the same starter prompt; the longer few-shot prompts are used only to generate training traces.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{LoRA configurations and parameter counts}
+The base weights stay frozen and fp16 is used on a Tesla T4. A rank-$r$ adapter on a weight of shape $d_{in}\times d_{out}$ adds $r(d_{in}+d_{out})$ parameters per layer. We used two placements over the 24 layers ($\alpha=2r$, no dropout):
+\begin{itemize}\itemsep0pt
+\item \textbf{A (attention):} $r=7$ on \code{q,k,v,o\_proj}: $24\cdot 7\cdot(1792{+}1024{+}1024{+}1792)=946{,}176$ parameters.
+\item \textbf{B (mixed):} \code{up\_proj}, \code{down\_proj} with $r=3$, \code{o\_proj} with $r=2$, \code{v\_proj} with $r=1$: $940{,}032$ parameters.
+\end{itemize}
+Both are below the $1{,}000{,}000$ cap; the supplied starter configuration (rank 8 on \code{q,v}) has 540{,}672. \verify{Krinal}{confirm the 946,176 count for A against your notebook output.} \verify{Gurjeet}{confirm the ranks and the 940,032 count for B against your notebook output.}
+
+\subsection{Prompt, output format and parser}
+All SFT, GRPO and inference use the starter prompt template unchanged~\cite{starter} (\emph{``Calculate \{expr\}. Use standard order of operations. Show brief working if helpful. End with a separate line FINAL: followed by the integer answer.''}). The model is trained to emit short step-by-step working~\cite{cot} followed by \code{FINAL: <n>}. Easy questions are answered directly, medium ones in one or two steps, for example \code{(75 - 23) * 7 = 52 * 7 = 364}. For $a{\times}b{-}c$ the target is a seven-line trace in which each line is a one-digit multiplication, a shift by ten, or an addition/subtraction (Figure~\ref{fig:traces}). This keeps traces to about 100 tokens, inside the 128-token limit.
+
+\subsection{Verified self-generated SFT data (rejection sampling and expert iteration)}
+We follow the rejection-sampling idea of STaR and RFT~\cite{star,rft}. \textbf{Round 1:} the frozen base model, given a longer few-shot prompt, samples $K{=}4$ (easy), $8$ (medium and $(a{-}b){\times}c$) or $16$ ($a{\times}b{-}c$) completions per training question at temperature 0.8. Each completion is cut after its first \code{FINAL} line and kept only if the parsed answer equals the training label. The base model never splits products on its own, so for $a{\times}b{-}c$ the first line (\code{a * b = a * T + a * U}, with $T,U$ the tens and ones of $b$) and the start of the second are \emph{prefilled} from the digits of the question; the model must write all arithmetic itself. Kept $a{\times}b{-}c$ traces must also match the seven-line shape exactly (a string check; it does not compute anything). \textbf{Rounds 2--3 (expert iteration~\cite{expit}):} the current SFT policy resamples $K{=}16$ completions at temperature 1.0 for every $a{\times}b{-}c$ question, the new correct traces are added, and a \emph{fresh} adapter is trained on the union. In one run, the fraction of splittable $a{\times}b{-}c$ questions (274 of 300) with a correct, correctly shaped trace grew from 65\% to 93\% to 95\% over the three rounds. \verify{Gurjeet}{these coverage figures come from your run's log; confirm. Krinal: confirm K values, temperatures and the prefill description match your v6 notebook.}
+
+SFT uses loss on completion tokens only, learning rate $10^{-4}$, 3 epochs, batch $8\times2$ accumulation, at most three distinct traces per question (shortest first), hard questions repeated twice, and drops traces longer than 124 tokens.
+
+\subsection{GRPO}
+We use TRL's GRPO~\cite{trl,grpo,r1}: per prompt, $G{=}8$ completions are sampled (temperature 1.0, at most 128 tokens), each reward is standardized within its group, $A_i=(R_i-\bar R)/(s_R+\epsilon)$, and a clipped policy-gradient step (as in PPO~\cite{ppo}) maximizes $\min\!\big(\rho_iA_i,\ \mathrm{clip}(\rho_i,1{-}\varepsilon,1{+}\varepsilon)A_i\big)-\beta\,\mathrm{KL}$ for the LoRA parameters only, where $\rho_i$ is the probability ratio between the current and the sampling policy. No critic is learned. If all $G$ rewards are equal then $A_i=0$ and the question contributes no gradient. Settings: 500 steps, 2 prompts per step (16 completions), learning rate $3\cdot10^{-5}$ with cosine decay and 5\% warm-up, and $\beta=0$ (when started from an SFT adapter, the library's KL reference would be the \emph{base} model, which would pull the policy away from the warm start). \verify{Krinal and Gurjeet}{confirm your runs used exactly these GRPO settings (500 steps, $G{=}8$, lr $3\cdot10^{-5}$, $\beta{=}0$).} The prompt pool contains the training questions that the SFT policy did not solve in all $K{=}8$ samples plus a random subset of solved ones. Two rewards were used. \emph{Exact} reward: 1 for a correct answer, 0.1 for a valid but wrong one, 0 otherwise (the starter reward). \emph{Shaped} reward: 1 if correct; otherwise $0.1+0.2\,(1-\text{relative error})$ for a valid answer; 0 if invalid; minus a small length penalty beyond 100 words.
+
+\subsection{Checkpoint choice}
+Checkpoints every 100 steps are scored on the 300 validation questions only. For the attention adapters (A) we trained four GRPO seeds and averaged the weights of the step-300/400/500 checkpoints of all four runs (a ``model soup''~\cite{soup}); the result is still one adapter and one greedy completion.
+
+\subsection{Design trade-offs and lessons learned}
+\textbf{Why SFT before GRPO.} If each sample is correct with probability $p$, a group of $G$ has zero reward variance (and no gradient) with probability $p^G+(1-p)^G$. For the frozen base model on hard questions ($p\approx5\%$) this is 81\% for $G{=}4$ and 66\% for $G{=}8$: GRPO starves, which matches the 50--54\% of the starter-style runs. For a good SFT policy ($p\approx98.5\%$) it is 89\% for $G{=}8$, matching the $\approx$90\% uniform groups in Figure~\ref{fig:reward}: GRPO saturates. The useful regime lies between the two, which is why we warm-start with SFT, use $G{=}8$ rather than the starter's 4, keep temperature at 1.0 for diversity, and mine questions that the SFT policy does not always solve.\\
+\textbf{LoRA placement.} A rank unit costs 1{,}792 parameters per layer on \code{q,o}, 1{,}024 on \code{k,v} and 5{,}760 on each MLP matrix. Under the cap, attention-only adapters can have rank 7 (pro: high rank, cheap; con: no direct change to the MLP, where arithmetic facts are likely stored), while MLP adapters are limited to rank $\leq3$ (pro: adapts the MLP; con: low rank, higher seed variance in our runs). Empirically the two tie (Table~\ref{tab:ablate}b).\\
+\textbf{Reward.} The exact reward matches the metric but cannot separate two wrong answers; the shaped reward gives denser signal and a length penalty but may reward answers that are merely close. With 90\% saturated groups the choice made no measurable difference (Table~\ref{tab:ablate}c).\\
+\textbf{KL, learning rate, steps.} We set $\beta{=}0$ because the library's reference model is the base model, not the SFT policy. Learning rates of $3\cdot10^{-5}$ (first stage) and $5\cdot10^{-6}$ (second stage) were stable; longer training did not help once rewards saturated (about 100 steps).\\
+\textbf{Lessons.} (1) The bottleneck was the reasoning format, not the RL algorithm. (2) What SFT imitates matters: the shortest correct trace is often a lucky guess. (3) Generate data with a long few-shot prompt, then train and infer with the short fixed prompt. (4) With 300 validation questions, configurations that differ by one or two questions cannot be ranked; seeds and checkpoint averaging are safer than a single best score. (5) The 128-token limit caps how finely a trace can be split.
+
+\section{Experiments}
+\subsection{Setup}
+Hardware: one Tesla T4 (Kaggle). Software: transformers 4.52.4~\cite{hf}, TRL 0.18.1~\cite{trl}, PEFT 0.15.2~\cite{peft}. Metric: exact-match accuracy. One validation question equals 0.33 points, and the 95\% binomial interval at 98.7\% accuracy with $n{=}300$ is about $\pm1.3$ points; public-leaderboard scores use 180 questions (one question = 0.56 points). The \textbf{supplied GRPO baseline} was approximated from the published starter settings (rank 8 on \code{q,v}, $G{=}4$, 64 tokens, small KL, 300 steps, exact reward); we did not rerun the official notebook, so its row is marked with an asterisk. \verify{Gurjeet}{if you can run the official starter notebook, replace the asterisk row with its real numbers; otherwise keep the wording as is.}
+
+\subsection{Main results}
+\textbf{Final submission.} Our final adapter is \textbf{A}: attention LoRA (rank 7 on \code{q,k,v,o\_proj}, 946,176 trainable parameters), average of the step-300/400/500 GRPO checkpoints of four seeds, trained on a Tesla T4 (SFT 3.3 min plus 26.5 min of GRPO per seed). It was submitted as Kaggle notebook \code{project2\_v6}, Version 2, and scores \textbf{0.98888 public (178/180) and 0.98571 private (414/420)}; validation accuracy is 98.7\% overall (easy 100, medium 99, hard 97). Gurjeet's mixed-LoRA submission (B, \code{Qwen\_Arithmetic\_Targeted\_GRPO}, Version 2) scored 0.99444 public (179/180) and 0.97857 private (411/420). \verify{Krinal}{confirm on Kaggle that project2\_v6 Version 2 is the submission selected for the final ranking.}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrl@{}}
+\toprule
+Method & Params & All & Easy & Med. & Hard & Pub. & Priv. & Train time (T4)\\
+\midrule
+Frozen base, starter prompt & 0 & 46.3 & 95.0 & 41.0 & 3.0 & -- & -- & --\\
+Starter-style GRPO baseline* & 540,672 & 50.7 & 98.0 & 49.0 & 5.0 & -- & -- & 5.5 min\\
+GRPO only, starter prompt (S) & 946,176 & 54.3 & 99.0 & 60.0 & 4.0 & -- & -- & 22 min\\
+GRPO only, step prompt (S) & 946,176 & 94.3 & 100 & 100 & 83.0 & 0.9333 & -- & 17 min\\
+SFT + GRPO, shortest traces (S) & 946,176 & 95.0 & 99.0 & 100 & 86.0 & 0.9444 & -- & 3.4 + 22 min\\
+SFT + GRPO, tens/ones (v3) & 946,176 & 97.7 & 99.0 & 99.0 & 95.0 & 0.9778 & -- & 4.5 + 21 min\\
+Fine-grained traces (v4) & 946,176 & -- & -- & -- & -- & 0.9833 & -- & --\\
+\textbf{Final: fine-grained, 4 seeds, averaged (A)} & 946,176 & \textbf{98.7} & 100 & 99.0 & 97.0 & 0.9889 & \textbf{0.9857} & 3.3 + 26.5/seed\\
+Fine-grained, mixed LoRA (B) & 940,032 & 98.7 & 100 & 99.0 & 97.0 & 0.9944 & 0.9786 & 3.7 + 25/seed\\
+\midrule
+\multicolumn{9}{@{}p{0.97\linewidth}}{\emph{Exploratory, not submitted (v9):} own system prompt, progressive SFT + GRPO: all 93.7, easy 99, medium 95, hard 87; public 0.9000.}\\
+\bottomrule
+\end{tabular}
+\caption{Validation accuracy (\%) and Kaggle public/private scores (public 180 questions, private 420). (S) = Saakshi's runs; B was run by Gurjeet; v3--v6 by Krinal. ``--'' = not recorded. *Approximation of the supplied baseline. \verify{Saakshi}{rows 3--5: validation numbers, public scores 0.9333 and 0.9444 (matched to your submissions by prediction agreement), training times; add the public score of the GRPO-only run if you have it.} \verify{Krinal}{v3--v6 rows (A: project2\_v6 Version 2, private 0.9857); the v4 validation numbers are missing, add them if you have the log.} \verify{Gurjeet}{row B (including its private score 0.9786, Qwen\_Arithmetic\_Targeted\_GRPO Version 2) and the v9 row.}}
+\label{tab:main}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{val_accuracy.png}
+\caption{Validation accuracy by difficulty (*approximation of the supplied baseline). The gain from the base model comes from medium questions and, above all, hard questions.}
+\label{fig:acc}
+\end{figure}
+
+Table~\ref{tab:main} and Figure~\ref{fig:acc} summarize the progression. The frozen base model answers easy questions (95\%) but not multiplications. The starter-style GRPO baseline reaches only 50.7\%, and two GRPO phases with the starter prompt only 54.3\%: with $G{=}4$--8 samples and a base policy that is almost never right on hard questions, most groups have zero reward variance and carry no signal. A few-shot step prompt (S) makes sampling productive and gives 94.3\%, and an SFT warm start adds 0.7 points more. Replacing the shortest-correct-trace rule by tens-and-ones traces (v3) lifts hard questions from 86\% to 95\%, and fine-grained traces with expert iteration (A, B) to 97\%.
+
+\subsection{Controlled variations}
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Variation & Setting & Val.\ all & Val.\ hard\\
+\midrule
+\multirow{4}{*}{(a) SFT vs.\ SFT+GRPO}
+ & Shortest-trace SFT only $\to$ + GRPO (S) & 91.3 $\to$ 95.0 & 77 $\to$ 86\\
+ & Tens/ones SFT only $\to$ + GRPO (v3) & 96.3 $\to$ 97.7 & 93 $\to$ 95\\
+ & A: final SFT $\to$ 4 GRPO seeds (final ckpt.) & 97.0 $\to$ 98.3--98.7 & 96 $\to$ 96--97\\
+ & B: final SFT $\to$ 2 GRPO seeds (final ckpt.) & 97.7 $\to$ 98.3, 97.7 & 95 $\to$ 96, 95\\
+\midrule
+\multirow{2}{*}{(b) LoRA placement}
+ & A: attention $r{=}7$, SFT rounds 1/2/3 & 96.7 / 98.0 / 97.0 & 94 / 97 / 96\\
+ & B: mixed (up, down, o, v), SFT rounds 1/2/3 & 97.7 / 97.7 / 97.7 & 97 / 96 / 95\\
+\midrule
+\multirow{2}{*}{(c) Reward (second GRPO stage)}
+ & Exact reward, ckpt.\ 50/100/150/200 & 98.0 / 98.0 / 98.3 / 98.0 & 95 / 95 / 96 / 95\\
+ & Shaped reward, ckpt.\ 50/100/150/200 & 98.3 / 98.0 / 98.0 / 98.0 & 96 / 95 / 95 / 95\\
+\midrule
+\multirow{2}{*}{(d) Seeds, averaging}
+ & A: four seeds, final ckpt. & 98.3 / 98.3 / 98.7 / 98.7 & 97 / 96 / 97 / 97\\
+ & A: weight average, ckpt. 300--500, all seeds & 98.7 & 97\\
+\bottomrule
+\end{tabular}
+\caption{Controlled variations (validation accuracy, \%). In (c) the two stages are identical except for the reward (200 steps, lr $5\cdot10^{-6}$, temperature 0.9, started from the best B checkpoint at 98.7\%). \verify{Gurjeet}{rows (b) B and (c); Saakshi: first row of (a); Krinal: (a) A rows, (b) A rows and (d).}}
+\label{tab:ablate}
+\end{table}
+
+\textbf{(a) GRPO's separate contribution.} GRPO never lowered the final-checkpoint accuracy and improved it by 0 to 3.7 points (largest when the SFT policy is weak). With strong SFT policies the gain shrinks to 0--1.7 points, which is 0--5 validation questions. \textbf{(b) LoRA placement.} Adapters B (which touch the MLP) and A (attention only) reach the same best score; A's four seeds finished at 98.3--98.7 (mean 98.5) while B's two seeds finished at 98.3 and 97.7 (mean 98.0), a difference of about one to two questions, so we do not claim either placement is better. \textbf{(c) Reward design.} Exact and shaped rewards behave identically within noise, and neither second-stage run beat its 98.7\% starting checkpoint: the policy is already close to saturation. \textbf{(d) Seeds.} Seed-to-seed spread (0.3--1.0 points) is as large as most effects we measured, which is why we average late checkpoints (A) instead of trusting a single best one.
+
+\subsection{Training reward}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{grpo_reward.png}
+\caption{\verify{Gurjeet}{confirm this plot comes from the final B runs.} GRPO on adapter B (two seeds): mean sampled reward per step (left) and fraction of groups with zero reward standard deviation (right). After about 100 steps the mean reward is 0.95--1.0 and about 90\% of groups are uniformly correct, so most steps carry no gradient signal.}
+\label{fig:reward}
+\end{figure}
+Figure~\ref{fig:reward} explains the small GRPO gains. With a policy that is already 99\% correct on the training questions, most groups of eight completions are identical in reward and contribute nothing to the advantage. Mining questions the SFT policy gets wrong (Section~2.4) keeps some signal but cannot remove saturation.
+
+\subsection{Successes and failures}
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Success} (hard, ref.\ 5122)
+\begin{Verbatim}[fontsize=\scriptsize]
+66 * 78 = 66 * 70 + 66 * 8
+66 * 7 = 462
+66 * 70 = 4620
+66 * 8 = 528
+4620 + 528 = 5148
+5148 - 26 = 5122
+FINAL: 5122
+\end{Verbatim}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Failure: slip} (hard, ref.\ 7498)
+\begin{Verbatim}[fontsize=\scriptsize]
+78 * 97 = 78 * 90 + 78 * 7
+78 * 9 = 682
+78 * 90 = 6820
+78 * 7 = 546
+6820 + 546 = 7366
+7366 - 68 = 7298
+FINAL: 7298
+\end{Verbatim}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Failure: borrow} (hard, ref.\ 3005)
+\begin{Verbatim}[fontsize=\scriptsize]
+48 * 64 = 48 * 60 + 48 * 4
+48 * 6 = 288
+48 * 60 = 2880
+48 * 4 = 192
+2880 + 192 = 3072
+3072 - 67 = 2905
+FINAL: 2905
+\end{Verbatim}
+\end{minipage}\\[7pt]
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Success} (hard, ref.\ 364)
+\begin{Verbatim}[fontsize=\scriptsize]
+(75 - 23) * 7 = 52 * 7 = 364
+
+FINAL: 364
+\end{Verbatim}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Failure: copy} (hard, ref.\ 7620)
+\begin{Verbatim}[fontsize=\scriptsize]
+79 * 97 = 79 * 90 + 79 * 7
+79 * 9 = 711
+79 * 90 = 6910
+79 * 7 = 553
+6910 + 553 = 7463
+7463 - 43 = 7420
+FINAL: 7420
+\end{Verbatim}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\footnotesize\textbf{Failure: guess} (medium, ref.\ 711)
+\begin{Verbatim}[fontsize=\scriptsize]
+79 * 9 = 693
+FINAL: 693
+\end{Verbatim}
+\end{minipage}
+\caption{\verify{Krinal}{confirm these traces come from the final weight-averaged A adapter (v6 validation outputs).} Representative validation outputs of adapter A: two successes and the four errors it makes. Slip: $78\cdot9=702$, not 682; every later step is consistent with the slip. Copy: $79\cdot9=711$ is right but $79\cdot90$ is written as 6910. Borrow: $3072-67=3005$. Guess: a two-digit $\times$ one-digit product answered without splitting.}
+\label{fig:traces}
+\end{figure}
+The averaged A adapter makes four validation errors (three hard, one medium), all shown in Figure~\ref{fig:traces}. One is a single-step multiplication slip (Figure~\ref{fig:traces}), one a copy error ($79\cdot9=711$ written correctly, then $79\cdot90$ written as 6910), one a borrow error in the final subtraction (\code{3072 - 67 = 2905}, correct 3005), and one an unsplit guess on a two-digit $\times$ one-digit product (\code{79 * 9 = 693}). Three are slips inside well-formed traces and none is a format failure (0\% invalid outputs). Splitting the remaining multi-digit steps further would probably exceed the 128-token budget for $a{\times}b{-}c$, where the seven-line trace already needs about 100 tokens.
+
+\subsection{Generalization checks}
+For the averaged A adapter, training accuracy is 99.3\% against 98.7\% on validation (a gap of 0.6 points, easy 99.8/100, medium 99.7/99.0, hard 98.3/97.0). Validation predictions were identical when generation used batch size 8 instead of 32 (0 of 300 changed), so results do not depend on batching. \verify{Krinal}{these train/validation numbers and the batch check come from your v6 diagnostics cell; confirm they belong to the adapter you submit.} Public scores (0.9889 for A, 0.9944 for B) agree with validation within the sampling noise of 180 questions. The private scores (420 questions; one question is 0.24 points) are 0.9857 for A and 0.9786 for B. B's higher public score did not carry over: its checkpoint 300 was the best of ten validation scores and its public lead was a single question, so both numbers were optimistic selections. A and B differ by three private questions (6 versus 9 errors), which is not a significant difference between the two LoRA placements. A's smaller public-to-private drop (0.3 versus 1.6 points) is consistent with weight averaging reducing the variance of a single selected checkpoint, but one pair of submissions cannot establish this.
+
+\section{Discussion}
+\textbf{What mattered.} The reasoning format dominated every other choice. The original SFT data took the shortest correct trace, which for $a{\times}b{-}c$ is a lucky one-step guess (\code{66 * 78 = 5268}); training on it, and then running GRPO from it, reinforced guessing (hard accuracy 77\% after SFT). Requiring split-and-add traces, and generating them with expert iteration because the base model cannot produce them by itself, raised hard accuracy to 93\% after SFT and 97\% after GRPO. Prompt distillation (long few-shot prompt for data generation, the short starter prompt for training and inference) also removed the 34--51\% invalid-output rate of few-shot prompting.
+
+\textbf{What did not help.} More GRPO steps, a second GRPO stage, a different reward, more seeds, and moving LoRA capacity into the MLP all changed validation accuracy by at most one or two questions. A separate exploratory run (v9) that used a new system prompt, progressive SFT and an arithmetic checker for training traces produced verbose LaTeX-style outputs and 93.7\% on validation (0.9000 public); we did not pursue it.
+
+\textbf{Limitations.} The validation set (300) and public set (180) are small, so selecting among many candidates risks fitting noise; we mitigated this by averaging checkpoints and by preferring simpler explanations to single best scores, but cannot exclude residual optimism. The remaining errors are digit-level slips and would need either more capacity within the parameter cap or more tokens than allowed.
+
+\subsection{Compliance statement}
+\begin{itemize}\itemsep0pt
+\item Training used only the 1{,}800 provided training questions and answers; validation was used for evaluation and checkpoint choice only; test questions were used only to produce predictions.
+\item Inference: one greedy completion, 128 new tokens, the starter prompt, the given parser; no calculator, arithmetic code, external model, retrieval, reranking or ensembling. Weight averaging produces a single adapter.
+\item Training-data generation: all traces are written by the model; correctness is checked against the provided labels; the $a{\times}b{-}c$ first line was prefilled from the digits of the question, as described in Section~2.3; trace shape is checked by string matching.
+\item Intermediate adapters of the \emph{same} base model (earlier SFT rounds) were used only to sample training traces; the final adapter is a LoRA of the single specified base model and no other model or adapter was used.
+\item Disclosure of synthetic evaluation questions. The handout lists generating additional labeled arithmetic problems among prohibited actions. We never trained on such questions and never used them for test predictions. Earlier notebook versions (v5, v6) nevertheless contained a diagnostic that scored models on synthetic questions whose labels were computed in Python, and used it as one input when choosing among candidate checkpoints. The adapter A reported here is also the one chosen by validation accuracy alone (it ties for the best single-run score and our tie-break prefers the weight average), and none of the numbers in this report depends on the synthetic questions. \verify{Krinal}{rerun the v6 selection cell with \texttt{USE\_FRESH\_FOR\_SELECTION = False} to confirm that claim, remove the synthetic-question code from the public repository or label it clearly, and ask the course staff whether this diagnostic is acceptable.}
+\item The exploratory v9 run additionally filtered \emph{training} traces with a Python arithmetic checker; it is not our final model.
+\item Coding assistance. Notebooks v3--v7 and the LaTeX source of this report were written with the help of a coding LLM, Claude (Anthropic)~\cite{claude}; the code was run, checked and edited by the team, and all reported numbers come from our own runs. We also used the course starter package~\cite{starter} (prompt template, answer parser, reward and baseline notebook) and the TRL and PEFT libraries~\cite{trl,peft}. \verify{Gurjeet and Saakshi}{list any coding assistants or external code you used so that they can be cited here, as the handout requires.}
+\verify{All}{check this whole statement against the handout and rules tab before submitting.}
+\end{itemize}
+
+\subsection{Final submission and reproducibility}
+\textbf{Final submitted adapter:} A (weight-averaged attention LoRA), Kaggle \code{project2\_v6} Version 2: public 0.98888, private 0.98571. The repository linked on the first page contains source notebooks and modules. The final adapter and submission file still need to be linked or provided as required by the handout. The training environment uses library versions (transformers 4.52.4, TRL 0.18.1, PEFT 0.15.2, accelerate 1.7.0, datasets 3.6.0) and seeds (SFT 42; GRPO 42--45). Notebooks print the validation accuracy (overall and by difficulty) and the number of trainable parameters.
+
+\section{Team contributions}
+\verify{Saakshi}{read and correct your paragraph below.} \verify{Gurjeet}{read and correct yours.} \verify{Krinal}{read and correct yours.}\par
+\textbf{Saakshi:} baseline GRPO with the step prompt, SFT warm start from rejection sampling, and GRPO-only experiments with the starter prompt (Table~\ref{tab:main}, rows 3--5). \textbf{Krinal:} tens/ones and fine-grained trace formats, expert iteration, seed ensembles and weight averaging, and the diagnostics (v3--v7). \textbf{Gurjeet:} mixed LoRA placement, targeted second-stage GRPO with the reward comparison, the exploratory v9 run, and the 0.9944 public / 0.9786 private submission. \todo{confirm and edit}
+
+\ifshowchecks
+\section*{Pre-submission checklist (red; delete before submitting)}
+\textcolor{red}{\small
+\textbf{Krinal:} surnames and NetIDs of the team, Kaggle team name; confirm on Kaggle that project2\_v6 Version 2 is the selected final submission; public GitHub link on the first page; rows v3--v6 and the missing v4 validation numbers; Table 2 (a),(b) A rows and (d); Figure 4 traces; train/val and batch numbers; rerun the v6 selection with validation only and ask the staff about the synthetic-question diagnostic.\\
+\textbf{Saakshi:} Table 1 rows 3--5 and her public scores; Table 2 (a) first row; her contribution paragraph; any coding assistants she used (to cite).\\
+\textbf{Gurjeet:} Table 1 row B and v9; Table 2 (b) B rows and (c); Figure 3; the supplied-baseline approximation (run the official starter notebook if possible); the 65/93/95\% coverage figures; what the v9 trace checker did; his contribution paragraph; any coding assistants he used (to cite).\\
+\textbf{Everyone:} compliance statement against the handout; at most 8 pages including figures, tables and citations; GitHub repository public and containing code, configs, dependencies, seeds, notebooks with printed validation accuracy and trainable-parameter count, final adapter (or link), submission CSV and exact inference script; every team member uploads a PDF copy to Brightspace by 11:59 pm ET on December 15; finally set \texttt{\textbackslash showchecksfalse} in the preamble to hide every red note.}
+\fi
+
+\begin{thebibliography}{99}\small\itemsep0pt
+\bibitem{qwen25} Qwen Team. Qwen2.5 Technical Report. arXiv:2412.15115, 2024.
+\bibitem{lora} E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, W.~Chen. LoRA: Low-Rank Adaptation of Large Language Models. ICLR, 2022.
+\bibitem{peft} S.~Mangrulkar, S.~Gugger, L.~Debut, Y.~Belkada, S.~Paul, B.~Bossan. PEFT: State-of-the-art Parameter-Efficient Fine-Tuning Methods. \url{https://github.com/huggingface/peft}, 2022.
+\bibitem{grpo} Z.~Shao et al. DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models. arXiv:2402.03300, 2024.
+\bibitem{ppo} J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, O.~Klimov. Proximal Policy Optimization Algorithms. arXiv:1707.06347, 2017.
+\bibitem{r1} DeepSeek-AI. DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. arXiv:2501.12948, 2025.
+\bibitem{tulu} N.~Lambert et al. Tulu 3: Pushing Frontiers in Open Language Model Post-Training. arXiv:2411.15124, 2024.
+\bibitem{cot} J.~Wei, X.~Wang, D.~Schuurmans, M.~Bosma, B.~Ichter, F.~Xia, E.~Chi, Q.~Le, D.~Zhou. Chain-of-Thought Prompting Elicits Reasoning in Large Language Models. NeurIPS, 2022.
+\bibitem{star} E.~Zelikman, Y.~Wu, J.~Mu, N.~Goodman. STaR: Bootstrapping Reasoning With Reasoning. NeurIPS, 2022.
+\bibitem{rft} Z.~Yuan, H.~Yuan, C.~Li, G.~Dong, C.~Tan, C.~Zhou. Scaling Relationship on Learning Mathematical Reasoning with Large Language Models. arXiv:2308.01825, 2023.
+\bibitem{expit} T.~Anthony, Z.~Tian, D.~Barber. Thinking Fast and Slow with Deep Learning and Tree Search. NeurIPS, 2017.
+\bibitem{soup} M.~Wortsman et al. Model Soups: Averaging Weights of Multiple Fine-Tuned Models Improves Accuracy without Increasing Inference Time. ICML, 2022.
+\bibitem{trl} L.~von Werra et al. TRL: Transformer Reinforcement Learning. \url{https://github.com/huggingface/trl}, 2020.
+\bibitem{hf} T.~Wolf et al. Transformers: State-of-the-Art Natural Language Processing. EMNLP (System Demonstrations), 2020.
+\bibitem{starter} NYU Deep Learning, Fall 2026. Project 2 handout and starter package (prompt template, answer parser, reward function, baseline notebook). Course materials.
+\bibitem{kaggle} Kaggle. NYU DL F26 Project 2: Arithmetic Reasoning with LoRA and GRPO (competition). \url{https://www.kaggle.com/competitions/nyu-dl-f26-project-2}, 2026.
+\bibitem{claude} Anthropic. Claude (AI assistant), used for code and report-drafting assistance, December 2026. \url{https://claude.ai}.
+\end{thebibliography}
+\end{document}
