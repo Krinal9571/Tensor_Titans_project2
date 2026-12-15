@@ -1,6 +1,12 @@
-# Kaggle notebooks
+# Notebook index
 
-- **Scored run:** [project2_v6, version 2](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717). This is the authoritative notebook for the submitted 0.98571 private / 0.98888 public score.
-- The local `project2_grpo_full_kaggle_*.ipynb` notebooks in the parent workspace are earlier experiments and should not be presented as the scored run.
+| Author | Source export | Notes |
+| --- | --- | --- |
+| Krinal Kathiriya | [v6](krinal_project2_v6_local.ipynb) | Earlier local export |
+| Krinal Kathiriya | [v7](krinal_project2_v7_local.ipynb) | Local staged pipeline, exact scored-version identity unverified |
+| Gurjeet Kaur | [Qwen targeted GRPO](gurjeet_qwen_targeted_grpo.ipynb) | [Kaggle v2](https://www.kaggle.com/code/gurjeetkaur0005/qwen-arithmetic-targeted-grpo?scriptVersionId=381170378) |
+| Gurjeet Kaur | [MP2 v9](gurjeet_mp2_v9_standalone.ipynb) | [Kaggle v1](https://www.kaggle.com/code/gurjeetkaur0005/mp2-v9-standalone-arithmetic-grpo?scriptVersionId=381610285) |
+| Saakshi Narayan | [Stepwise GRPO](saakshi_stepwise_grpo.ipynb) | Supplied Colab source |
+| Saakshi Narayan | [SFT + GRPO v2](saakshi_sft_grpo_v2.ipynb) | Supplied Colab source |
 
-The scored notebook is private on Kaggle. Add an exported, cleaned `.ipynb` here once the exact source has been downloaded and reviewed. Remove saved competition outputs and any private data before committing it.
+See [version notes](../docs/notebook-versions.md) and [Saakshi's runs](../docs/saakshi-experiments.md). Outputs and execution counts were cleared in these exports.
