@@ -1,0 +1,41 @@
+{
+  "base | starter prompt | 64 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt_64_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 64
+  },
+  "SFT only (rejection-sampling warm start)": {
+    "acc": {
+      "all": 0.9133333333333333,
+      "easy": 0.99,
+      "medium": 0.98,
+      "hard": 0.77,
+      "invalid_rate": 0.016666666666666666
+    },
+    "file": "preds/SFT_only_rejection_sampling_warm_start.csv",
+    "prompt": "stepwise_v2",
+    "adapter": "runs/sft/adapter",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO final": {
+    "acc": {
+      "all": 0.95,
+      "easy": 0.99,
+      "medium": 1.0,
+      "hard": 0.86,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/SFT_GRPO_final.csv",
+    "prompt": "stepwise_v2",
+    "adapter": "runs/grpo/adapter",
+    "max_new_tokens": 128
+  }
+}
