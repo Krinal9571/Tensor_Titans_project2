@@ -1,0 +1,58 @@
+{
+  "base | starter prompt | 64 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt_64_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 64,
+    "seconds": 10.518622398376465
+  },
+  "base | starter prompt | 128 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "file": "preds/base_starter_prompt_128_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 128,
+    "seconds": 5.015162944793701
+  },
+  "base | stepwise prompt | 128 tok": {
+    "acc": {
+      "all": 0.31,
+      "easy": 0.56,
+      "medium": 0.22,
+      "hard": 0.15,
+      "invalid_rate": 0.5133333333333333
+    },
+    "file": "preds/base_stepwise_prompt_128_tok.csv",
+    "prompt": "stepwise",
+    "adapter": "None",
+    "max_new_tokens": 128,
+    "seconds": 33.294419050216675
+  },
+  "GRPO final | 128 tok": {
+    "acc": {
+      "all": 0.9433333333333334,
+      "easy": 1.0,
+      "medium": 1.0,
+      "hard": 0.83,
+      "invalid_rate": 0.0
+    },
+    "file": "preds/GRPO_final_128_tok.csv",
+    "prompt": "stepwise",
+    "adapter": "runs/final/adapter",
+    "max_new_tokens": 128,
+    "seconds": 31.15564799308777
+  }
+}
