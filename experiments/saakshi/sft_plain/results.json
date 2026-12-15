@@ -1,0 +1,173 @@
+{
+  "base | starter prompt | 64 tok": {
+    "acc": {
+      "all": 0.4633333333333333,
+      "easy": 0.95,
+      "medium": 0.41,
+      "hard": 0.03,
+      "invalid_rate": 0.006666666666666667
+    },
+    "lenient": {
+      "all": 0.4666666666666667,
+      "easy": 0.96,
+      "medium": 0.41,
+      "hard": 0.03
+    },
+    "file": "preds/base_starter_prompt_64_tok.csv",
+    "prompt": "starter",
+    "adapter": "None",
+    "max_new_tokens": 64
+  },
+  "base | plain prompt": {
+    "acc": {
+      "all": 0.03,
+      "easy": 0.0,
+      "medium": 0.08,
+      "hard": 0.01,
+      "invalid_rate": 0.7966666666666666
+    },
+    "lenient": {
+      "all": 0.24,
+      "easy": 0.0,
+      "medium": 0.43,
+      "hard": 0.29
+    },
+    "file": "preds/base_plain_prompt.csv",
+    "prompt": "plain",
+    "adapter": "None",
+    "max_new_tokens": 128
+  },
+  "base | plain prompt | 256 tok (diagnostic)": {
+    "acc": {
+      "all": 0.01,
+      "easy": 0.0,
+      "medium": 0.02,
+      "hard": 0.01,
+      "invalid_rate": 0.8
+    },
+    "lenient": {
+      "all": 0.34,
+      "easy": 0.01,
+      "medium": 0.55,
+      "hard": 0.46
+    },
+    "file": "preds/base_plain_prompt_256_tok_diagnostic.csv",
+    "prompt": "plain",
+    "adapter": "None",
+    "max_new_tokens": 256
+  },
+  "SFT only (no GRPO)": {
+    "acc": {
+      "all": 0.9233333333333333,
+      "easy": 0.95,
+      "medium": 1.0,
+      "hard": 0.82,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.9233333333333333,
+      "easy": 0.95,
+      "medium": 1.0,
+      "hard": 0.82
+    },
+    "file": "preds/SFT_only_no_GRPO.csv",
+    "prompt": "plain",
+    "adapter": "runs/sft/adapter",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO step 100": {
+    "acc": {
+      "all": 0.9133333333333333,
+      "easy": 1.0,
+      "medium": 1.0,
+      "hard": 0.74,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.9133333333333333,
+      "easy": 1.0,
+      "medium": 1.0,
+      "hard": 0.74
+    },
+    "file": "preds/SFT_GRPO_step_100.csv",
+    "prompt": "plain",
+    "adapter": "runs/grpo/checkpoint-100",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO step 200": {
+    "acc": {
+      "all": 0.9166666666666666,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.76,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.9166666666666666,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.76
+    },
+    "file": "preds/SFT_GRPO_step_200.csv",
+    "prompt": "plain",
+    "adapter": "runs/grpo/checkpoint-200",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO step 300": {
+    "acc": {
+      "all": 0.92,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.77,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.92,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.77
+    },
+    "file": "preds/SFT_GRPO_step_300.csv",
+    "prompt": "plain",
+    "adapter": "runs/grpo/checkpoint-300",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO step 400": {
+    "acc": {
+      "all": 0.9233333333333333,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.78,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.9233333333333333,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.78
+    },
+    "file": "preds/SFT_GRPO_step_400.csv",
+    "prompt": "plain",
+    "adapter": "runs/grpo/checkpoint-400",
+    "max_new_tokens": 128
+  },
+  "SFT + GRPO final": {
+    "acc": {
+      "all": 0.9233333333333333,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.78,
+      "invalid_rate": 0.0
+    },
+    "lenient": {
+      "all": 0.9233333333333333,
+      "easy": 1.0,
+      "medium": 0.99,
+      "hard": 0.78
+    },
+    "file": "preds/SFT_GRPO_final.csv",
+    "prompt": "plain",
+    "adapter": "runs/grpo/adapter",
+    "max_new_tokens": 128
+  }
+}
