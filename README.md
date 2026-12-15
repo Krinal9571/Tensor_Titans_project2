@@ -40,6 +40,3 @@ The Dec. 4 baseline source modules and configuration are organized here, with it
 
 The included inference module performs one greedy model generation per row and caps generation at 128 tokens. The answer parser and fixed prompt formats are in `src/common.py`. No arithmetic program is used to answer test expressions. Do not add test labels, external arithmetic-answer corpora, calculators, ensembling, or reranking to the inference path.
 
-## License
-
-No license has been added. Ask the project team before adding one; the base model and competition data retain their own terms.
