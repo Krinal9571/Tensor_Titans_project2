@@ -24,3 +24,7 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 .DS_Store
+
+# Published on purpose (the handout asks for the final adapter and submission CSV)
+!experiments/**/submission.csv
+!experiments/**/*.safetensors
