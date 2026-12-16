@@ -1,47 +1,49 @@
-# Operation-Aware GRPO for Arithmetic Reasoning
+# Tensor Titans — Project 2
 
-Code and experiment records for NYU Tandon Deep Learning F26 Project 2. The task is to adapt `Qwen/Qwen2.5-0.5B-Instruct` with LoRA and GRPO under the competition's one-million-trainable-parameter limit.
+NYU Tandon Deep Learning, Fall 2026. We study LoRA and GRPO for integer arithmetic with Qwen2.5-0.5B-Instruct under the one-million-trainable-parameter cap.
 
-## Results at a glance
+## Results
 
-The team's highest **public** score is **0.99444** (179/180), from Gurjeet's [`Qwen_Arithmetic_Targeted_GRPO`, version 2](https://www.kaggle.com/code/gurjeetkaur0005/qwen-arithmetic-targeted-grpo?scriptVersionId=381170378) (private 0.97857). The highest **private** score, which decides the final ranking, is **0.98571**, from `project2_v6`, version 2 (public 0.98888). Its notebook reports **98.0% overall validation accuracy** (100% easy, 99% medium, 95% hard), with 940,032 trainable parameters. The scored notebook is [here](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717).
+| Member | Run | Public | Private |
+| --- | --- | ---: | ---: |
+| Krinal Kathiriya | [project2_v6, Version 2](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717) | 0.98888 | 0.98571 |
+| Gurjeet Kaur | [Qwen Arithmetic Targeted GRPO, Version 2](https://www.kaggle.com/code/gurjeetkaur0005/qwen-arithmetic-targeted-grpo?scriptVersionId=381170378) | 0.99444 | 0.97857 |
+| Saakshi Narayan | SFT + GRPO v2, submission (3) | 0.94444 | 0.94047 |
 
-The checked-in source snapshot under `src/` is the earlier, reproducible **SFT + GRPO baseline** from Dec. 4, 2026. It reached 95.0% validation accuracy at its selected GRPO checkpoint. It is kept separate from the later Kaggle result, whose saved adapter, source modules and submission CSV are in `experiments/krinal-scored/`. Do not cite the baseline files as the exact implementation of the 0.98571 submission.
+Kaggle leaderboard scores are separate from validation accuracy. See [team results](docs/team-results.md) and [Saakshi's experiment index](docs/saakshi-experiments.md).
 
-## Repository layout
+## Repository map
 
-```text
-configs/              Baseline GRPO run configuration
-docs/                 Run provenance, data policy, team results and reproducibility notes
-experiments/          Saved run outputs: Krinal's scored run (adapter, source, submission CSV),
-                      extracted v7 modules, and Saakshi's six runs (adapters, source, metrics, CSVs)
-notebooks/            Team notebooks (Saakshi's six with their run outputs)
-report/draft/         Working copy of the report LaTeX and figures
-results/              Validation-only baseline metrics and plot
-src/                  Shared parser/prompts, inference, SFT/RFT, and GRPO modules (Dec. 4 baseline)
-project2-source.zip   Archived project source
-requirements.txt      Python dependencies
-```
+- [experiments/krinal-scored/](experiments/krinal-scored/): exported scored-run adapter, configs, 600-row submission CSV, inference/training sources, validation results and plots. See its [README](experiments/krinal-scored/README.md).
+- [experiments/saakshi/](experiments/saakshi/): six archived runs with code, configs, metrics, plots, adapters and CSVs.
+- [experiments/krinal-v7/](experiments/krinal-v7/): modules extracted from a local notebook export.
+- [notebooks/](notebooks/): team notebook exports. Local Krinal notebooks are not established as byte-identical to the scored Kaggle notebook.
+- [src/](src/), [configs/](configs/) and [results/](results/): the earlier SFT + GRPO baseline (95.0% validation), not the scored Krinal implementation.
+- [report/draft/](report/draft/): LaTeX report and figures. [docs/](docs/) contains provenance and data-handling notes.
 
-Competition data (the train, validation and test CSVs) and Kaggle credentials are excluded. The submitted prediction CSVs and LoRA adapters under `experiments/` are included on purpose, because the project handout asks for the final adapter and submission CSV in the repository. Obtain the competition CSVs from Kaggle and keep them outside Git.
+The scored adapter is at experiments/krinal-scored/final_adapter/adapter_model.safetensors; its adapter_config.json specifies mixed-rank B (up/down rank 3, o rank 2, v rank 1; 940,032 parameters). The submission file is experiments/krinal-scored/submission.csv (600 rows, id,answer; no invalid sentinel values found locally). Competition CSVs and Kaggle credentials are excluded.
 
-## Environment
+## Environment and inference
 
-The baseline used a CUDA GPU and these Python packages:
+From the experiment folder, with authorized competition data present:
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+~~~bash
+cd experiments/krinal-scored
+python -m pip install -r ../../requirements.txt
+python inference.py --adapter final_adapter --data test.csv --output submission.csv
+~~~
 
-For Kaggle, enable a GPU accelerator and add the competition data input. The source modules are the reusable components; the original staged experiment ran from a Kaggle notebook and wrote run artifacts under its working directory.
+The model is Qwen/Qwen2.5-0.5B-Instruct; decoding is greedy with a 128-token generation cap. The adapter run config supplies the prompt unless --prompt is provided. The saved Kaggle output reports zero invalid predictions.
 
-## Reproduction status
+## Training and seeds
 
-The Dec. 4 baseline source modules and configuration are organized here, with its validation summary. A single end-to-end runner and all intermediate run artifacts are not included in the source snapshot. Full orchestration and final-result reproduction for the Dec. 10 `project2_v6` scored version require its exact Kaggle source notebook cells and `project2_v7_artifacts.zip` (including the selected adapter). See [scored run provenance](docs/scored-run-provenance.md) before using the reported best score in a report.
+The authoritative source for the scored workflow is [project2_v6, Version 2](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717); run that notebook's cells in order. The archived stage script accepts a JSON config:
 
-## Rules and inference
+~~~bash
+cd experiments/krinal-scored
+python train_grpo.py --config path/to/grpo_config.json
+~~~
 
-The included inference module performs one greedy model generation per row and caps generation at 128 tokens. The answer parser and fixed prompt formats are in `src/common.py`. No arithmetic program is used to answer test expressions. Do not add test labels, external arithmetic-answer corpora, calculators, ensembling, or reranking to the inference path.
+This CLI needs train.csv, any configured training-ID file, and the initialized SFT adapter at the path in the config (runs/sft/adapter). Those inputs are not included, so this folder alone cannot rerun training or reproduce the selected checkpoint. The exported run_config.json records seed 42, but does not preserve a complete per-run config for both GRPO runs reported by the notebook. Its targets field conflicts with the mixed-rank adapter config; treat the adapter config as authoritative for adapter architecture and the run config as incomplete stage metadata. The exact local inference entry point is the command above.
 
+The report discloses that generated labeled questions contributed to checkpoint selection; no course-staff approval is claimed. Check course requirements before submission or public distribution of adapters and prediction CSVs.
