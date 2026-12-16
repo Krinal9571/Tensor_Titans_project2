@@ -13,4 +13,21 @@ Each row was matched byte-for-byte between the supplied archive's submission.csv
 
 For each experiment, the folder includes archived Python source, results and available run histories in run-records.json, plots, selected adapter weights and configuration, and the supplied submission CSV. Validation rows are the final reported result in each archive, which can differ from the selected checkpoint's score. Consult results.json and run-records.json for checkpoint details.
 
-Source notebooks are [stepwise GRPO](../notebooks/saakshi_stepwise_grpo.ipynb) and [SFT + GRPO v2](../notebooks/saakshi_sft_grpo_v2.ipynb). Notebook outputs were cleared. Other experiments are represented by the supplied source modules and run artifacts.
+## Submitted checkpoints
+
+The report's Table 1 uses the checkpoint that was submitted to Kaggle. Numbers come from the printed notebook outputs (validation, 300 questions; Tesla T4 on Colab).
+
+| Experiment folder | Submission | Submitted checkpoint | All | Easy | Medium | Hard | Train time |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| grpo_stepwise | 2 | final (step 300) | 94.3% | 100% | 100% | 83% | 17.2 min |
+| sft_grpo_v2 | 3 | GRPO step 200 | 95.0% | 99% | 99% | 87% | SFT 3.4 + GRPO 22.3 min |
+| grpo_only | 4 | phase 2, step 200 | 54.7% | 100% | 60% | 4% | 22.0 min |
+| grpo_only_v2 | 5 | phase 2, step 300 | 54.7% | 99% | 60% | 5% | 22.4 min |
+| long_to_short | 6 | selected by validation | 54.7% | 100% | 58% | 6% | 18.9 min |
+| sft_plain | 7 | GRPO final (step 400) | 92.3% | 100% | 99% | 78% | SFT 4.1 + GRPO 20.2 min |
+
+For long_to_short the per-difficulty values are averaged from the printed per-shape accuracies of the selected model.
+
+## Source notebooks
+
+All six runs have a source notebook in `notebooks/`, with outputs and execution counts cleared: `saakshi_stepwise_grpo.ipynb` (2), `saakshi_sft_grpo_v2.ipynb` (3), `saakshi_grpo_only.ipynb` (4), `saakshi_grpo_only_v2.ipynb` (5), `saakshi_long_to_short.ipynb` (6) and `saakshi_sft_plain.ipynb` (7).
