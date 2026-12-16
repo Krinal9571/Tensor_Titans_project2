@@ -4,7 +4,7 @@ Code and experiment records for NYU Tandon Deep Learning F26 Project 2. The task
 
 ## Results at a glance
 
-The best Kaggle submission observed for this team was `project2_v6`, version 2: **0.98571 private score** and **0.98888 public score**. Its notebook reports **98.0% overall validation accuracy** (100% easy, 99% medium, 95% hard), with 940,032 trainable parameters. The scored notebook is [here](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717).
+The team's highest **public** score is **0.99444** (179/180), from Gurjeet's `Qwen_Arithmetic_Targeted_GRPO`, version 2 (private 0.97857). The highest **private** score, which decides the final ranking, is **0.98571**, from `project2_v6`, version 2 (public 0.98888). Its notebook reports **98.0% overall validation accuracy** (100% easy, 99% medium, 95% hard), with 940,032 trainable parameters. The scored notebook is [here](https://www.kaggle.com/code/krinal9571/project2-v6?scriptVersionId=381016717).
 
 The checked-in source snapshot under `src/` is the earlier, reproducible **SFT + GRPO baseline** from Dec. 4, 2026. It reached 95.0% validation accuracy at its selected GRPO checkpoint. It is kept separate from the later Kaggle result because the final run's source archive and adapter have not yet been added to this repository. Do not cite the baseline files as the exact implementation of the 0.98571 submission.
 
