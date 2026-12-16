@@ -13,4 +13,4 @@
 | Saakshi Narayan | GRPO only, long-to-short (`saakshi_long_to_short.ipynb`) | Colab source, submission 6 |
 | Saakshi Narayan | SFT + GRPO, plain prompt (`saakshi_sft_plain.ipynb`) | Colab source, submission 7 |
 
-See [version notes](../docs/notebook-versions.md) and [Saakshi's runs](../docs/saakshi-experiments.md). Outputs and execution counts were cleared in these exports.
+See [version notes](../docs/notebook-versions.md) and [Saakshi's runs](../docs/saakshi-experiments.md). Saakshi's six notebooks are the run versions from Colab, with their saved outputs and execution counts (Colab widgets and Drive metadata removed). Outputs and execution counts were cleared in the other exports.
