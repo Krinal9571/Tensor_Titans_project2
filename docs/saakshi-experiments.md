@@ -30,4 +30,4 @@ For long_to_short the per-difficulty values are averaged from the printed per-sh
 
 ## Source notebooks
 
-All six runs have a source notebook in `notebooks/`, with outputs and execution counts cleared: `saakshi_stepwise_grpo.ipynb` (2), `saakshi_sft_grpo_v2.ipynb` (3), `saakshi_grpo_only.ipynb` (4), `saakshi_grpo_only_v2.ipynb` (5), `saakshi_long_to_short.ipynb` (6) and `saakshi_sft_plain.ipynb` (7).
+All six runs have their notebook in `notebooks/`, saved as run in Colab with outputs and execution counts: `saakshi_stepwise_grpo.ipynb` (2), `saakshi_sft_grpo_v2.ipynb` (3), `saakshi_grpo_only.ipynb` (4), `saakshi_grpo_only_v2.ipynb` (5), `saakshi_long_to_short.ipynb` (6) and `saakshi_sft_plain.ipynb` (7).

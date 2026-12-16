@@ -1,6 +1,6 @@
 # Notebook versions and reproduction
 
-The notebooks in `notebooks/` are local source exports with cell outputs and execution counts removed. They retain the original code. Competition input CSVs and saved generations are excluded. Saakshi’s supplied prediction CSVs and selected adapters are stored separately under experiments/saakshi/.
+The notebooks in `notebooks/` are local source exports with cell outputs and execution counts removed, except Saakshi's six notebooks, which are the run versions with their saved outputs. They retain the original code. Competition input CSVs and saved generations are excluded. Saakshi’s supplied prediction CSVs and selected adapters are stored separately under experiments/saakshi/.
 
 - `krinal_project2_v6_local.ipynb` is the local project2-v6 export. Its saved output before cleaning reported 98.67% validation accuracy for the selected late weight average. It is an earlier variant than the scored Kaggle v2 page, whose setup uses mp2_v7.
 - `krinal_project2_v7_local.ipynb` is the local project2_v7_kaggle export. Its setup and embedded modules are consistent with the visible scored notebook's setup. The exact Kaggle version identity has not been independently verified from the export metadata. The extracted modules under `experiments/krinal-v7/src/` come from this local export.
